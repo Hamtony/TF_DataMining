@@ -4,7 +4,7 @@
 
 **Docente:** Carlos Fernando Montoya Cubas
 
-**Proyecto Integrador de Data Science:** Trabajo Parcial (TP1) y Trabajo Final (TF1)
+**Proyecto Integrador de Data Science:** Trabajo Parcial (TP1) y **Trabajo Final (TF1)**
 
 **Grupo:** 7
 
@@ -14,6 +14,45 @@
 
 
 ---
+
+## 0. Resumen del TF1
+
+Pipeline reproducible de alerta temprana de deserción: preprocesamiento con `Pipeline`/`ColumnTransformer`, comparación de regresión logística, random forest y gradient boosting con búsqueda de hiperparámetros y CV estratificada, **umbral de decisión por costo esperado**, interpretabilidad (permutación, PDP, explicación local *what-if*), análisis de errores por segmento, PCA + K-means para perfiles, y una **app Streamlit** que puntúa estudiantes individuales o por lote (CSV).
+
+> Todas las cifras del proyecto se generan al ejecutar `python -m src.train` y los notebooks; **no están escritas a mano en este README**. Ver `reports/metrics_tf1.json` tras la ejecución.
+
+```
+Usuario → Streamlit (app/) → validación de columnas → Pipeline (src/features.py) → Modelo (models/model.joblib) → P(Dropout) + nivel de riesgo + explicación local
+```
+
+## Estructura del repositorio
+
+```
+├── data/raw/                  # data.csv (NO versionado; ver "Obtener los datos")
+├── notebooks/
+│   ├── 01_eda.ipynb                      # TP1
+│   ├── 02_calidad_preparacion.ipynb      # TP1
+│   ├── 03_baseline_modelos.ipynb         # TP1
+│   ├── 04_experimentacion.ipynb          # TF1: evolución, CV, búsqueda, umbral, evaluación final
+│   ├── 05_clustering_pca.ipynb           # TF1: técnica adicional (perfiles de estudiantes)
+│   └── 06_interpretabilidad_errores.ipynb# TF1: interpretabilidad + análisis de errores
+├── src/
+│   ├── config.py      # constantes, semilla, grupos de variables, costos FN/FP
+│   ├── data.py        # carga, regla anti-leakage (sin 2.º semestre), partición 80/20
+│   ├── features.py    # variables derivadas + ColumnTransformer
+│   ├── models.py      # modelos y espacios de búsqueda
+│   ├── evaluate.py    # métricas y umbral por costo
+│   ├── tracking.py    # registro de experimentos (runs.jsonl; MLflow opcional)
+│   ├── train.py       # script de entrenamiento end-to-end
+│   ├── predict.py     # inferencia + explicación local
+│   └── download_data.py
+├── app/streamlit_app.py       # demo funcional
+├── models/                    # model.joblib, defaults.json (generados por train)
+├── reports/                   # métricas, curvas, segmentos, informe técnico, diccionario, TP1
+├── tests/                     # pruebas anti-leakage y de contrato
+├── Dockerfile
+└── requirements.txt
+```
 
 ## 1. Definición del problema
 
@@ -41,7 +80,7 @@ Preguntas secundarias:
 
 ### 1.5 Tipo de problema de Data Science
 
-**Clasificación supervisada multiclase** (`Dropout`, `Enrolled`, `Graduate`), con una formulación binaria alternativa (`Dropout` vs. no `Dropout`) que se evaluará durante el TP1.
+**Clasificación supervisada multiclase** (`Dropout`, `Enrolled`, `Graduate`), con una formulación binaria (`Dropout` vs. no `Dropout`) que en el **TF1 pasa a ser la formulación principal** (ver `notebooks/04_experimentacion.ipynb`, sección 1).
 
 ### 1.6 Punto de predicción (decisión de diseño anti-leakage)
 
@@ -122,31 +161,58 @@ Un listado priorizado de estudiantes en riesgo, con una explicación de los fact
 5. **Sin información individual de comportamiento:** no incluye asistencia, uso de plataformas, salud ni motivos declarados de abandono. El modelo puede capturar asociaciones, **no causas**.
 6. **Posibles sesgos:** variables como género, nacionalidad o desplazamiento pueden producir tratamiento desigual entre grupos si se usan sin análisis. Se revisará el desempeño por segmentos.
 
-## 3. Instrucciones básicas de ejecución
+## 3. Reproducción paso a paso
 
 ```bash
-# 1. Clonar el repositorio
-git clone <URL_DEL_REPOSITORIO>
-cd proyecto
-
-# 2. Crear y activar un entorno virtual
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
-# 3. Instalar dependencias
+# 1. Entorno
+git clone <URL_DEL_REPOSITORIO> && cd TF_DataMining
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-# 4. Obtener los datos (opción A: directamente desde UCI)
-python -c "from ucimlrepo import fetch_ucirepo; d = fetch_ucirepo(id=697); print(d.data.features.shape)"
+# 2. Obtener los datos (elegir una opción)
+python -m src.download_data                            # A) desde UCI (requiere internet)
+#   B) manual: descargar https://archive.ics.uci.edu/dataset/697 y copiar data.csv a data/raw/
 
-# 5. Ejecutar los notebooks en orden (01 → 03)
+# 3. Entrenar, registrar experimentos y generar artefactos (semilla fija = 42)
+python -m src.train --n-iter 20        # ~ minutos; --no-search para una corrida rápida
+
+# 4. Notebooks (en orden 01 → 06) con Jupyter
 jupyter lab
 
----
+# 5. Aplicación
+streamlit run app/streamlit_app.py
 
+# 6. Pruebas (opcional)
+pip install pytest && python -m pytest tests -q
+```
 
-## 4. Referencias
+**Docker (opcional):** `docker build -t desercion . && docker run -p 8501:8501 desercion` (la imagen ejecuta el entrenamiento al construirse, por lo que `data/raw/data.csv` debe existir antes).
+
+### Qué produce `python -m src.train`
+
+| Artefacto | Contenido |
+|---|---|
+| `models/model.joblib` | Pipeline completo (preprocesamiento + modelo), umbral y métricas de prueba |
+| `models/defaults.json` | Valores típicos y categorías válidas (app y explicación local) |
+| `reports/metrics_tf1.json` | Métricas CV, OOF y de prueba (modelo y baseline) |
+| `reports/cv_comparison_default.csv` | TP1 vs TF1 (variables) con mismos folds |
+| `reports/threshold_curve_oof.csv` | Costo vs umbral (solo train) |
+| `reports/test_predictions.csv` | Probabilidades en prueba (insumo del análisis de errores) |
+| `reports/experiments/runs.jsonl` | Una línea por corrida: parámetros, métricas, semilla, huella de datos |
+
+## 4. Decisiones de diseño clave
+
+- **Anti-leakage:** se excluyen las 6 variables del 2.º semestre; el preprocesador se ajusta dentro de cada fold; el umbral se elige con predicciones *out-of-fold* de train; la prueba se evalúa **una sola vez**.
+- **Costo FN:FP = 3:1** es un **supuesto** (`src/config.py`), pendiente de validar con tutoría. Cambiarlo y re-entrenar es suficiente para actualizar el umbral.
+- **Seguimiento de experimentos:** `runs.jsonl` propio (sin servidor) por simplicidad y portabilidad; MLflow queda como opción (`use_mlflow=True`).
+- **Interpretabilidad:** permutación + PDP + *what-if* local; SHAP es opcional (cell con `try/except`).
+- Matriz completa de herramientas y alternativas: `reports/informe_tecnico_tf1.md`.
+
+## 5. Uso de IA generativa
+
+Se utilizó un asistente de IA generativa (Claude) como apoyo para estructurar el código de `src/`, los notebooks 04–06, la app y la documentación del TF1. El grupo es responsable de ejecutar, verificar, interpretar y defender los resultados (ver sección 10 del enunciado).
+
+## 6. Referencias
 
 - Realinho, V., Machado, J., Baptista, L., & Martins, M. V. (2022). Predicting Student Dropout and Academic Success. *Data*, 7(11), 146.
-- UCI Machine Learning Repository – Predict Students' Dropout and Academic Success: <https://archive.ics.uci.edu/dataset/697>
-- Zenodo (DOI del dataset): <https://doi.org/10.5281/zenodo.5777339>
+- UCI Machine Learning Repository – Predict Students' Dropout and Academic Success: <https://archive.ics.uci.edu/dataset/697> (CC BY 4.0). DOI: <https://doi.org/10.24432/C5MC89>
