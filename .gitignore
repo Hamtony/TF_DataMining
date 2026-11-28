@@ -1,3 +1,7 @@
-data
+data/raw/*
+!data/raw/.gitkeep
+data/synthetic
 .env
 .venv
+__pycache__/
+.ipynb_checkpoints/
