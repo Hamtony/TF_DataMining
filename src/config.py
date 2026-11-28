@@ -1,4 +1,4 @@
-"""Configuración central del proyecto (TF1)."""
+﻿"""ConfiguraciÃ³n central del proyecto (TF1)."""
 from pathlib import Path
 import os
 
@@ -14,13 +14,13 @@ CV_FOLDS = 5
 TARGET = "Target"
 POSITIVE = "Dropout"
 
-# Costo relativo asumido (SUPUESTO a validar con el área de tutoría):
-# no detectar un desertor (FN) cuesta COST_FN veces más que una falsa alerta (FP).
+# Costo relativo asumido (SUPUESTO a validar con el Ã¡rea de tutorÃ­a):
+# no detectar un desertor (FN) cuesta COST_FN veces mÃ¡s que una falsa alerta (FP).
 COST_FN = 3.0
 COST_FP = 1.0
 
 NOMINAL = [
-    "Marital status", "Application mode", "Course", "Previous qualification",
+    "Marital Status", "Application mode", "Course", "Previous qualification",
     "Nacionality", "Mother's qualification", "Father's qualification",
     "Mother's occupation", "Father's occupation",
 ]
@@ -39,3 +39,4 @@ NUMERIC = [
 # Variables derivadas (TF1): tasas del 1.er semestre, calculadas fila a fila (sin fuga).
 ENGINEERED = ["approval_rate_1st", "evaluation_rate_1st", "no_eval_rate_1st"]
 BASE_FEATURES = NOMINAL + BINARY + ORDINAL + NUMERIC  # 30 predictores del TP1
+

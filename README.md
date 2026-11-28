@@ -174,7 +174,7 @@ python -m src.download_data                            # A) desde UCI (requiere 
 #   B) manual: descargar https://archive.ics.uci.edu/dataset/697 y copiar data.csv a data/raw/
 
 # 3. Entrenar, registrar experimentos y generar artefactos (semilla fija = 42)
-python -m src.train --n-iter 20        # ~ minutos; --no-search para una corrida rápida
+python -m src.train --n-iter 5        # ~ minutos; --no-search para una corrida rápida
 
 # 4. Notebooks (en orden 01 → 06) con Jupyter
 jupyter lab
